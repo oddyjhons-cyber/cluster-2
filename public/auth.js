@@ -115,17 +115,25 @@
     if (password.length < 6) { setError("Le mot de passe doit contenir au moins 6 caractères."); return; }
 
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 650));
-
-    const user = {
-      id: "u_" + btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10),
-      name: email.split("@")[0],
-      email,
-      provider: "password",
-      plan: "free",
-    };
-
-    saveSession(user);
+    try {
+      const res = await fetch(mode === "login" ? "/api/login" : "/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoading(false);
+        setError(data.error || "Une erreur est survenue. Réessaie.");
+        return;
+      }
+      saveSession({ ...data.user, plan: data.plan, provider: "password" });
+    } catch {
+      setLoading(false);
+      setError("Serveur injoignable. Réessaie.");
+      return;
+    }
     setLoading(false);
     toast(mode === "login" ? "Connexion réussie." : "Compte créé.");
     setTimeout(redirectAfterAuth, 350);
@@ -138,20 +146,8 @@
       const btn = $("googleBtn");
       btn.disabled = true;
 
-      await new Promise((r) => setTimeout(r, 800));
-
-      const user = {
-        id: "u_google_" + Date.now().toString(36),
-        name: "Keny",
-        email: "keny@gmail.com",
-        provider: "google",
-        plan: "free",
-      };
-
-      saveSession(user);
+      toast("Connexion Google bientôt disponible.", "error");
       btn.disabled = false;
-      toast("Connecté avec Google.");
-      setTimeout(redirectAfterAuth, 300);
     });
   }
 

@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const DEMO_MODE = true;
+  const DEMO_MODE = false;
   const BASE_URL = "";
   const TIMEOUT = 30000;
 
@@ -46,6 +46,11 @@
         credentials: "include",
       });
       clearTimeout(t);
+      if (res.status === 401) {
+        try { localStorage.removeItem("cluster_session"); } catch {}
+        location.replace("./auth.html?next=" + encodeURIComponent(location.pathname));
+        throw new Error("unauthorized");
+      }
       if (res.status === 402) {
         const data = await res.json().catch(() => ({}));
         const err = new Error(data.error || "upgrade_required");
