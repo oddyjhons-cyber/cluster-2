@@ -7,7 +7,7 @@
    Stratégie : cache-first pour le shell, network-first pour le reste
    ============================================================ */
 
-const CACHE_VERSION = "cluster-v1.0.0";
+const CACHE_VERSION = "cluster-v1.0.1";
 const CACHE_SHELL = `${CACHE_VERSION}-shell`;
 
 /* Fichiers du shell à mettre en cache */
