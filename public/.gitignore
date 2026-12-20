@@ -1,0 +1,33 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# ZIP / archives
+*.zip
+*.tar
+*.tar.gz
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporaires
+*.log
+*.tmp
+*.bak
+
+# Cache
+.cache/
+__pycache__/
+
+# Secrets
+.env
+.env.local
+*.key
+*.pem

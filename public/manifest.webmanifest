@@ -1,1 +1,50 @@
-{"name":"CLUSTER","short_name":"CLUSTER","description":"Your Personal Data Scientist","start_url":"/","display":"standalone","background_color":"#05070d","theme_color":"#05070d","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "Cluster — Data Intelligence",
+  "short_name": "Cluster",
+  "description": "Une assistante IA qui analyse un produit, une entreprise, un marché et te livre un verdict clair en 10 secondes.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "lang": "fr",
+  "dir": "ltr",
+  "categories": ["productivity", "business", "finance"],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nouvelle analyse",
+      "short_name": "Analyser",
+      "description": "Lancer une nouvelle analyse",
+      "url": "./index.html?action=new",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Prédictions",
+      "short_name": "Prédictions",
+      "description": "Voir les prédictions",
+      "url": "./index.html#predictions",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

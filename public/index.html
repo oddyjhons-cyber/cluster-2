@@ -1,22 +1,649 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CLUSTER</title><meta name="theme-color" content="#05070d"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
-<style>
-:root{--bg:#05070d;--s:#0c111c;--b:#1a2233;--t:#eceae4;--m:#7d8798;--blue:#2f6bff;--cy:#22d3ee}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,Inter,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-button,input,select{font:inherit;color:inherit}button{background:var(--blue);border:0;border-radius:8px;padding:9px 14px;cursor:pointer}button.g{background:transparent;border:1px solid var(--b)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
-input,select{background:var(--s);border:1px solid var(--b);border-radius:8px;padding:10px;width:100%}
-.auth{max-width:380px;margin:12vh auto;padding:24px;display:grid;gap:12px}.auth h1{margin:0;font-size:34px;letter-spacing:.08em}.m{color:var(--m)}.err{color:#ff7a7a;min-height:1.4em}
-.app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}nav{border-right:1px solid var(--b);padding:16px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
-nav b{letter-spacing:.14em;font-size:18px;margin-bottom:14px;display:flex;gap:8px;align-items:center}nav img{width:24px}
-nav a{padding:9px 10px;border-radius:8px;color:var(--m);cursor:pointer}nav a.on{background:var(--s);color:var(--t);box-shadow:inset 2px 0 var(--cy)}
-main{padding:24px;max-width:960px;width:100%}h2{margin:0 0 16px;font-weight:600}
-.card{background:var(--s);border:1px solid var(--b);border-radius:12px;padding:16px;margin-bottom:12px;overflow-x:auto}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.kpi div b{display:block;font-size:28px;color:var(--cy)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 140px}.row button{flex:0 0 auto}
-.msg{margin-bottom:12px}.msg.u{text-align:right}.msg.u span{display:inline-block;background:var(--blue);border-radius:12px;padding:8px 12px;max-width:85%;text-align:left}
-table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--b);text-align:left;white-space:nowrap}
-canvas{width:100%;height:220px}.bar{display:inline-block;height:6px;background:var(--cy);border-radius:3px;vertical-align:middle}
-#chat{height:calc(100vh - 230px);overflow-y:auto}
-@media(max-width:720px){.app{grid-template-columns:1fr}nav{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;overflow-x:auto;border:0;border-top:1px solid var(--b);background:var(--bg);z-index:5;padding:8px}nav b{display:none}nav a{white-space:nowrap}main{padding:16px 14px 80px}#chat{height:calc(100vh - 300px)}}
-@media(prefers-reduced-motion:no-preference){.msg{animation:i .25s}@keyframes i{from{opacity:0}}}
-</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="description" content="Cluster — Une assistante IA qui analyse un produit, une entreprise, un marché et te livre un verdict clair en 10 secondes." />
+
+  <!-- PWA -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Cluster" />
+
+  <!-- Icônes -->
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+
+  <title>Cluster — Data Intelligence</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<!-- ============ GARDE : si pas connecté → auth.html ============ -->
+<script>
+  (function () {
+    try {
+      const raw = localStorage.getItem("cluster_session");
+      if (!raw) {
+        const next = encodeURIComponent(location.pathname + location.search);
+        location.replace("./auth.html?next=" + next);
+      }
+    } catch (e) {}
+  })();
+</script>
+<body>
+  <div class="aurora" aria-hidden="true">
+    <div class="aurora-blob aurora-blob-1"></div>
+    <div class="aurora-blob aurora-blob-2"></div>
+    <div class="aurora-blob aurora-blob-3"></div>
+  </div>
+
+  <!-- ============ DESKTOP SIDEBAR ============ -->
+  <aside class="desktop-sidebar" aria-label="Navigation Cluster">
+    <div class="sidebar-brand" id="desktopLogoBtn" role="button" tabindex="0">
+      <img class="logo-img" src="assets/logo.png" alt="Cluster" />
+      <span class="logo-fallback" hidden aria-hidden="true">C</span>
+      <span class="sidebar-brand-text">Cluster</span>
+    </div>
+
+    <button class="sidebar-new" id="sidebarNewBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      Nouvelle analyse
+    </button>
+
+    <button class="sidebar-search" id="sidebarSearchBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      Rechercher
+      <span class="kbd">⌘K</span>
+    </button>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Outils</div>
+      <button class="sidebar-link active" data-tab="analysis">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-5"/></svg>
+        Analyse
+      </button>
+      <button class="sidebar-link" data-tab="artifacts">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        Artefacts
+      </button>
+      <button class="sidebar-link" data-tab="projects">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        Projets
+      </button>
+      <button class="sidebar-link" data-tab="predictions">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        Prédictions
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Récents</div>
+      <ul class="sidebar-history" id="sidebarHistory"></ul>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="sidebar-plan" id="sidebarPlanBtn">
+        <span class="sidebar-plan-dot"></span>
+        <span id="sidebarPlanLabel">Chargement…</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ MOBILE HEADER ============ -->
+  <header class="app-header">
+    <button class="icon-circle" id="drawerBtn" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+
+    <div class="header-brand" id="logoBtn">
+      <img class="logo-img" src="assets/logo.png" alt="Cluster" />
+      <span class="logo-fallback" hidden aria-hidden="true">C</span>
+      <span class="header-brand-text">Cluster</span>
+    </div>
+
+    <div class="header-right">
+      <button class="icon-circle" id="installBtn" hidden aria-label="Installer Cluster">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>
+        </svg>
+      </button>
+      <button class="icon-circle" id="searchTopBtn" aria-label="Rechercher">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-circle" id="pricingTopBtn" aria-label="Tarifs">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <span class="drawer-title">Cluster</span>
+      <button class="icon-circle" id="drawerCloseBtn" aria-label="Fermer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-section">
+      <button class="drawer-item" id="drawerNewBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Nouvelle analyse
+      </button>
+      <button class="drawer-item" id="drawerSearchBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        Rechercher
+      </button>
+      <button class="drawer-item" id="drawerHistoryBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        Historique
+      </button>
+      <button class="drawer-item" id="drawerPricingBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>
+        Tarifs
+      </button>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-label">Récents</div>
+      <ul class="drawer-history" id="drawerHistory"></ul>
+    </div>
+  </div>
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+
+  <!-- ============ MAIN ============ -->
+  <main class="app-main" id="appMain">
+    <section class="tab-panel" id="tab-analysis">
+      <section class="hero" id="hero">
+        <h1 class="hero-title">Bonjour,<br>
+          <span class="hero-serifs">Que veux-tu analyser ?</span>
+        </h1>
+        <p class="hero-sub">
+          Un produit, une entreprise, un marché. Cluster croise les sources publiques,
+          construit un modèle chiffré et te livre un verdict défendable en 10 secondes.
+        </p>
+
+        <form class="search-box" id="searchForm">
+          <input type="text" id="queryInput" class="search-input"
+            placeholder="Ex : iPhone 15, marché du café en France, Nike…"
+            autocomplete="off" maxlength="200" enterkeyhint="search" />
+          <button type="submit" class="search-btn" id="analyzeBtn" aria-label="Analyser">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+
+        <div class="suggestions" id="suggestions">
+          <button class="chip" data-query="iPhone 15">iPhone 15</button>
+          <button class="chip" data-query="marché du café en France">Café · France</button>
+          <button class="chip" data-query="Nike">Nike</button>
+          <button class="chip" data-query="sneakers 2025">Sneakers 2025</button>
+          <button class="chip" data-query="Tesla">Tesla</button>
+        </div>
+
+        <div class="upload-zone" id="uploadZone">
+          <div class="upload-head">
+            <div class="upload-inner">
+              <span class="upload-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+              </span>
+              <div class="upload-text">
+                <strong>Mode Business — analysez vos propres données</strong>
+                <p>CSV, XLSX, JSON, TSV · jusqu'à 50 Mo · anomalies, corrélations, prévisions</p>
+              </div>
+            </div>
+            <span class="upload-badge">BUSINESS</span>
+          </div>
+
+          <div class="upload-drop" id="uploadDrop" tabindex="0" role="button" aria-label="Déposez un fichier ou cliquez pour sélectionner">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+            <div class="upload-drop-text">
+              <strong>Glissez-déposez un fichier ici</strong>
+              <span>ou <em>cliquez pour parcourir</em></span>
+            </div>
+          </div>
+
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.json,.tsv" hidden />
+
+          <div class="upload-options" id="uploadOptions" hidden>
+            <div class="upload-file-preview" id="uploadPreview"></div>
+            <div class="upload-mode-row">
+              <span class="upload-mode-label">Type d'analyse</span>
+              <div class="upload-mode-chips" id="uploadModeChips">
+                <button class="up-chip active" data-mode="full" type="button">Complète</button>
+                <button class="up-chip" data-mode="describe" type="button">Descriptive</button>
+                <button class="up-chip" data-mode="anomaly" type="button">Anomalies</button>
+                <button class="up-chip" data-mode="correlation" type="button">Corrélations</button>
+                <button class="up-chip" data-mode="forecast" type="button">Prévision</button>
+              </div>
+            </div>
+            <div class="upload-actions">
+              <button class="upload-cancel" id="uploadCancelBtn" type="button">Annuler</button>
+              <button class="upload-run" id="uploadRunBtn" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                Lancer l'analyse
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="results" id="results" hidden>
+        <!-- Skeleton loader -->
+        <div class="skeleton" id="skeleton" hidden>
+          <div class="sk sk-headline"></div>
+          <div class="sk-grid">
+            <div class="sk sk-question"></div>
+            <div class="sk sk-question"></div>
+            <div class="sk sk-question"></div>
+          </div>
+          <div class="sk sk-chart"></div>
+          <div class="sk sk-panel"></div>
+        </div>
+
+        <div id="reportContent">
+          <!-- 1. HEADLINE + ACTIONS -->
+          <div class="glass headline-card">
+            <div class="headline-top">
+              <div class="headline-tagline">
+                <span class="dot" id="verdictDot"></span>
+                <span id="verdictTag">SIGNAL</span>
+                <span class="sep">·</span>
+                <span id="verdictLabel">—</span>
+              </div>
+              <div class="results-actions">
+                <button class="icon-btn" id="compareBtn" title="Comparer">⇄ Comparer</button>
+                <button class="icon-btn" id="saveArtifactBtn" title="Sauvegarder en artefact">＋ Artefact</button>
+                <button class="icon-btn" id="exportJsonBtn">JSON</button>
+                <button class="icon-btn" id="exportMdBtn">MD</button>
+                <button class="icon-btn" id="exportPdfBtn">PDF</button>
+                <button class="icon-btn" id="closeResultsBtn">✕</button>
+              </div>
+            </div>
+            <h2 class="headline-text" id="headlineText">—</h2>
+            <p class="headline-query" id="headlineQuery"></p>
+          </div>
+
+          <!-- 2. LES 3 QUESTIONS -->
+          <div class="questions-grid">
+            <div class="glass question-card" data-q="happening">
+              <div class="question-head">
+                <span class="question-num">01</span>
+                <span class="question-label" id="whatsHappeningTitle">Ce qui se passe</span>
+              </div>
+              <p class="question-sentence" id="whatsHappeningSentence">—</p>
+              <p class="question-detail" id="whatsHappeningDetail">—</p>
+            </div>
+            <div class="glass question-card accent" data-q="next">
+              <div class="question-head">
+                <span class="question-num">02</span>
+                <span class="question-label" id="whatsNextTitle">Ce qui va se passer</span>
+              </div>
+              <p class="question-sentence" id="whatsNextSentence">—</p>
+              <p class="question-detail" id="whatsNextDetail">—</p>
+            </div>
+            <div class="glass question-card" data-q="todo">
+              <div class="question-head">
+                <span class="question-num">03</span>
+                <span class="question-label">Ce que je ferais</span>
+              </div>
+              <div class="whattodo-list" id="whatToDoList"></div>
+            </div>
+          </div>
+
+          <!-- 3. LE GRAPHIQUE UNIQUE -->
+          <div class="glass panel chart-main">
+            <div class="panel-head">
+              <h3>Tendance & projection</h3>
+              <span class="badge" id="chartBadge"></span>
+            </div>
+            <p class="chart-insight" id="chartInsight">—</p>
+            <canvas id="mainChart" height="260" role="img" aria-label="Tendance sur 12 mois et projection sur 6 mois"></canvas>
+            <p class="sr-only">Graphique de tendance avec projection à 6 mois.</p>
+            <div class="chart-legend">
+              <span><i class="legend-line solid"></i>Aujourd'hui</span>
+              <span><i class="legend-line dashed"></i>Projection</span>
+            </div>
+          </div>
+
+          <!-- 4. ACCORDÉON "POURQUOI JE DIS ÇA" -->
+          <div class="glass panel collapsible" id="detailsAccordion">
+            <button class="panel-head as-button" id="detailsToggle" aria-expanded="false">
+              <h3>Pourquoi je dis ça</h3>
+              <span class="chev">▾</span>
+            </button>
+            <div class="details-body" id="detailsBody" hidden>
+              <div class="details-section">
+                <h4>Chiffres clés</h4>
+                <div class="kpi-grid" id="kpiGrid"></div>
+              </div>
+              <div class="details-section">
+                <h4>Signaux</h4>
+                <div class="signal-table" id="signalsGrid"></div>
+              </div>
+              <div class="details-section">
+                <h4>Méthodologie</h4>
+                <div class="methodology-body" id="methodologyBody"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. SOURCES (narrative) -->
+          <div class="glass panel sources-narrative">
+            <div class="panel-head">
+              <h3>Les sources que j'ai croisées</h3>
+              <span class="panel-sub" id="sourcesCount"></span>
+            </div>
+            <p class="sources-intro" id="sourcesIntro">—</p>
+            <ul class="sources-featured" id="sourcesFeatured"></ul>
+            <button class="sources-see-all" id="sourcesSeeAll">Voir toutes les sources</button>
+          </div>
+
+          <!-- 6. LES SOURCES COMPLÈTES (cachées par défaut) -->
+          <div class="glass panel" id="sourcesFullPanel" hidden>
+            <div class="panel-head">
+              <h3>Toutes les sources</h3>
+              <span class="panel-sub" id="sourcesFullCount"></span>
+            </div>
+            <div class="sources-groups" id="sourcesGroups"></div>
+          </div>
+
+          <!-- 7. MÉDIAS (discrets) -->
+          <div class="glass panel media-panel" id="mediaPanel" hidden>
+            <div class="panel-head">
+              <h3>Aller plus loin</h3>
+            </div>
+            <div class="media-videos" id="mediaVideos"></div>
+            <div class="media-gallery" id="mediaGallery"></div>
+          </div>
+
+          <p class="legal-disclaimer">
+            Cluster est une IA et peut faire des erreurs. Vérifiez toujours les chiffres critiques avant décision.
+          </p>
+        </div>
+
+        <div class="followup-dock" id="followupDock">
+          <div class="followup-suggestions" id="followupSuggestions"></div>
+          <form class="followup-box" id="followupForm">
+            <input type="text" id="followupInput" class="followup-input"
+              placeholder="Approfondir, comparer ou poser une question…"
+              autocomplete="off" maxlength="200" enterkeyhint="send" />
+            <button type="submit" class="followup-btn" aria-label="Envoyer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+        </div>
+      </section>
+    </section>
+
+    <section class="tab-panel" id="tab-artifacts" hidden>
+      <div class="tab-header">
+        <h2>Artefacts</h2>
+        <p>Rapports structurés, partageables et prêts à présenter.</p>
+      </div>
+      <div class="artifacts-grid" id="artifactsGrid"></div>
+    </section>
+
+    <section class="tab-panel" id="tab-projects" hidden>
+      <div class="tab-header">
+        <h2>Projets</h2>
+        <p>Regroupez vos analyses par thème, client ou décision.</p>
+      </div>
+      <form class="project-form" id="projectForm">
+        <input type="text" id="projectNameInput" class="project-input" placeholder="Nom du projet (ex : Lancement Q3, Client Nike…)" maxlength="60" />
+        <button type="submit" class="project-add-btn">Créer</button>
+      </form>
+      <div class="projects-grid" id="projectsGrid"></div>
+    </section>
+
+    <section class="tab-panel" id="tab-predictions" hidden>
+      <div class="tab-header">
+        <h2>Prédictions</h2>
+        <p>Projections 6 mois, intervalles de confiance, drivers, risques et backtest du modèle.</p>
+      </div>
+      <div class="empty-state" id="predEmpty">Lancez une analyse pour générer des prédictions détaillées.</div>
+      <div id="predContent" hidden>
+        <div class="glass pred-summary">
+          <div class="pred-summary-left">
+            <span class="pred-eyebrow">MODÈLE DE PRÉVISION</span>
+            <h3 class="pred-title" id="predTitle">—</h3>
+            <p class="pred-sub" id="predSub">—</p>
+          </div>
+          <div class="pred-summary-right">
+            <div class="pred-stat"><span class="pred-stat-label">Horizon</span><span class="pred-stat-value" id="predHorizon">6 mois</span></div>
+            <div class="pred-stat"><span class="pred-stat-label">MAPE backtest</span><span class="pred-stat-value" id="predMape">—</span></div>
+            <div class="pred-stat"><span class="pred-stat-label">Confiance</span><span class="pred-stat-value" id="predConf">—</span></div>
+          </div>
+        </div>
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3>Fan chart · 12 mois historique + 6 mois projetés</h3>
+            <span class="badge" id="predFanBadge"></span>
+          </div>
+          <canvas id="predFanChart" height="260" role="img" aria-label="Fan chart de projection avec bandes de confiance"></canvas>
+          <p class="sr-only">Fan chart avec bandes de confiance 50, 80 et 95 %.</p>
+          <p class="disclaimer">Bandes de confiance 50% / 80% / 95% — l'incertitude croît en √h.</p>
+        </div>
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3>Points de passage mensuels</h3>
+            <span class="panel-sub" id="predTableSub"></span>
+          </div>
+          <div class="pred-table" id="predTable"></div>
+        </div>
+        <div class="chart-grid">
+          <div class="glass panel">
+            <div class="panel-head"><h3>Drivers de la projection</h3></div>
+            <ul class="pred-drivers" id="predDrivers"></ul>
+          </div>
+          <div class="glass panel">
+            <div class="panel-head"><h3>Risques & limites</h3></div>
+            <ul class="pred-risks" id="predRisks"></ul>
+          </div>
+        </div>
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3>Backtest · erreur du modèle</h3>
+            <span class="panel-sub" id="predBacktestSub"></span>
+          </div>
+          <div class="pred-backtest" id="predBacktest"></div>
+        </div>
+        <div class="glass panel collapsible">
+          <button class="panel-head as-button" id="predMethodoToggle" aria-expanded="false">
+            <h3>Comment cette prédiction est construite</h3>
+            <span class="chev">▾</span>
+          </button>
+          <div class="methodology-body" id="predMethodoBody" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-tabs" aria-label="Navigation principale">
+    <button class="bottom-tab active" data-tab="analysis">
+      <span class="bottom-tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-5"/></svg></span>
+      <span class="bottom-tab-label">Analyse</span>
+    </button>
+    <button class="bottom-tab" data-tab="artifacts">
+      <span class="bottom-tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+      <span class="bottom-tab-label">Artefacts</span>
+    </button>
+    <button class="bottom-tab" data-tab="projects">
+      <span class="bottom-tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+      <span class="bottom-tab-label">Projets</span>
+    </button>
+    <button class="bottom-tab" data-tab="predictions">
+      <span class="bottom-tab-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+      <span class="bottom-tab-label">Prédictions</span>
+    </button>
+  </nav>
+
+  <!-- MODAL COMPARE -->
+  <div class="modal-overlay" id="compareModal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
+      <button class="modal-close" id="compareModalClose" aria-label="Fermer">✕</button>
+      <h2 id="compareTitle">Comparer</h2>
+      <p class="modal-sub" id="compareModalSub">Avec quoi comparer cette analyse ?</p>
+      <form class="project-form" id="compareForm" style="margin-top:14px">
+        <input type="text" id="compareInput" class="project-input" placeholder="Ex : iPhone 14, Samsung Galaxy S24…" maxlength="120" autocomplete="off" />
+        <button type="submit" class="project-add-btn">Comparer</button>
+      </form>
+      <div class="suggestions" id="compareSuggestions" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div class="cmd-overlay" id="cmdOverlay" hidden>
+    <div class="cmd-panel" role="dialog" aria-modal="true" aria-label="Recherche et commandes">
+      <div class="cmd-input-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="text" id="cmdInput" class="cmd-input" placeholder="Rechercher une analyse, un artefact, une action…" autocomplete="off" />
+        <span class="kbd">Esc</span>
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+    </div>
+  </div>
+
+  <!-- MODAL PRICING -->
+  <div class="modal-overlay" id="pricingModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pricingTitle">
+      <button class="modal-close" id="pricingCloseBtn" aria-label="Fermer">✕</button>
+      <h2 id="pricingTitle">More Control</h2>
+      <p class="modal-sub">Choisissez le plan adapté à votre usage. 5 analyses par jour offertes en gratuit.</p>
+
+      <div class="pricing-grid">
+        <div class="price-card">
+          <div class="price-label">GRATUIT</div>
+          <div class="price">0€<span>/mois</span></div>
+          <ul>
+            <li>5 analyses / jour</li>
+            <li>Rapport sourcé complet</li>
+            <li>Graphiques standards</li>
+            <li>Historique local</li>
+          </ul>
+          <button class="btn-plan" data-plan="free">Plan actuel</button>
+        </div>
+
+        <div class="price-card featured">
+          <div class="price-label">PRO <span class="price-badge">Populaire</span></div>
+          <div class="price">19€<span>/mois</span></div>
+          <ul>
+            <li>Analyses illimitées</li>
+            <li>Prédictions détaillées</li>
+            <li>Export JSON / MD / PDF</li>
+            <li>Artefacts illimités</li>
+            <li>Comparaison illimitée</li>
+            <li>Suivi automatique par email</li>
+          </ul>
+          <button class="btn-plan" data-plan="pro">Passer Pro</button>
+        </div>
+
+        <div class="price-card">
+          <div class="price-label">BUSINESS</div>
+          <div class="price">99€<span>/mois</span></div>
+          <ul>
+            <li>Tout Pro</li>
+            <li>Import de vos données (CSV, XLSX, JSON)</li>
+            <li>Détection d'anomalies</li>
+            <li>Analyse sur mesure</li>
+            <li>Marque blanche (PDF à votre logo)</li>
+            <li>5 sièges inclus</li>
+          </ul>
+          <button class="btn-plan" data-plan="business">Passer Business</button>
+        </div>
+      </div>
+
+      <!-- Carte "Parler à l'équipe" → WhatsApp direct -->
+      <a id="agencyCard"
+         class="agency-card"
+         href="https://wa.me/242065169224?text=Bonjour%2C%20je%20viens%20de%20Cluster%20et%20j%27aimerais%20discuter%20d%27une%20offre%20sur%20mesure."
+         target="_blank"
+         rel="noopener noreferrer"
+         style="display:flex !important; align-items:center !important; gap:14px !important; margin-top:18px !important; padding:16px 18px !important; border-radius:14px !important; background:linear-gradient(135deg, rgba(37,211,102,0.14), rgba(37,211,102,0.04)) !important; border:1px solid rgba(37,211,102,0.4) !important; text-decoration:none !important; color:#fff !important; cursor:pointer !important; font-family:inherit !important;">
+        <span class="agency-icon" aria-hidden="true"
+              style="display:inline-flex !important; align-items:center !important; justify-content:center !important; width:42px !important; height:42px !important; border-radius:12px !important; background:rgba(37,211,102,0.22) !important; color:#25d366 !important; flex-shrink:0 !important; text-decoration:none !important;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display:block !important;">
+            <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.86 9.86 0 0 0 12.04 2zm0 18.15h-.01a8.2 8.2 0 0 1-4.18-1.14l-.3-.18-3.11.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.19 8.19 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.25 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.38-1.72-.15-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.42-.14-.01-.31-.01-.47-.01-.16 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.18-.06-.11-.23-.17-.48-.29z"/>
+          </svg>
+        </span>
+        <span class="agency-text"
+              style="display:flex !important; flex-direction:column !important; gap:3px !important; flex:1 1 auto !important; min-width:0 !important; text-decoration:none !important;">
+          <strong style="font-size:14px !important; font-weight:700 !important; letter-spacing:-0.01em !important; color:#ffffff !important; text-decoration:none !important; line-height:1.25 !important; display:block !important;">Parler à l'équipe</strong>
+          <span style="font-size:12px !important; line-height:1.4 !important; color:rgba(255,255,255,0.68) !important; text-decoration:none !important; display:block !important; font-weight:400 !important;">Offre sur mesure, question, partenariat — écrivez-nous sur WhatsApp.</span>
+        </span>
+        <span class="agency-arrow" aria-hidden="true"
+              style="font-size:18px !important; color:#25d366 !important; flex-shrink:0 !important; text-decoration:none !important; font-weight:700 !important;">→</span>
+      </a>
+
+      <p class="pricing-footnote">
+        7 jours d'essai gratuit sur Pro · Annulable en un clic · Remboursé 30 jours
+      </p>
+    </div>
+  </div>
+
+  <aside class="history-panel" id="historyPanel" aria-label="Historique">
+    <div class="history-header">
+      <h3>Historique</h3>
+      <button class="modal-close" id="historyCloseBtn" aria-label="Fermer">✕</button>
+    </div>
+    <ul class="history-list" id="historyList"></ul>
+  </aside>
+  <div class="overlay-hidden" id="historyOverlay"></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ============ SCRIPTS ============ -->
+  <script src="charts.js"></script>
+  <script src="base.js"></script>
+  <script src="llm.js"></script>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+
+  <!-- ============ PWA : enregistrement du Service Worker ============ -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("./sw.js", { scope: "./" })
+          .then((reg) => {
+            console.log("[PWA] Service worker enregistré :", reg.scope);
+            setInterval(() => reg.update(), 60 * 60 * 1000);
+          })
+          .catch((err) => console.warn("[PWA] Échec enregistrement SW :", err));
+      });
+    }
+  </script>
+
+  <!-- ============ PWA : bouton d'installation ============ -->
+  <script>
+    (function () {
+      let deferredPrompt = null;
+      const btn = document.getElementById("installBtn");
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (btn) btn.hidden = false;
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        if (btn) btn.hidden = true;
+        console.log("[PWA] Installée");
+      });
+
+      if (btn) {
+        btn.addEventListener("click", async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          console.log("[PWA] Choix utilisateur :", outcome);
+          deferredPrompt = null;
+          btn.hidden = true;
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
