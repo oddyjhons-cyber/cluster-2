@@ -1,9 +1,9 @@
 /* ============================================================
-   Cluster — Auth (mock) v2
+   Cluster — Auth (backend réel)
    ------------------------------------------------------------
    - Titre dynamique (Bon retour. / Bienvenue.)
    - Toggle login / register
-   - Connexion Google simulée
+   - Connexion Google (Google Identity Services)
    - Redirection automatique après succès
    - Redirection immédiate si déjà connecté
    ============================================================ */
@@ -36,29 +36,10 @@
       : (mode === "login" ? "Se connecter" : "Créer mon compte");
   }
 
-  /* ---------- Session mock ---------- */
-  const SESSION_KEY = "cluster_session";
-
-  function saveSession(user) {
-    try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({
-        user,
-        createdAt: new Date().toISOString(),
-      }));
-    } catch {}
-  }
-
-  function getSession() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  }
-
   function redirectAfterAuth() {
     const params = new URLSearchParams(window.location.search);
     const next = params.get("next");
-    if (next && (next.startsWith("/") || next.startsWith("./"))) {
+    if (next && /^\/(?!\/)/.test(next) && !next.includes("auth.html")) {
       window.location.href = next;
     } else {
       window.location.href = "./index.html";
@@ -112,50 +93,71 @@
     const password = $("authPassword").value;
 
     if (!isValidEmail(email)) { setError("Email invalide."); return; }
-    if (password.length < 6) { setError("Le mot de passe doit contenir au moins 6 caractères."); return; }
+    if (!password) { setError("Saisis ton mot de passe."); return; }
+
+    if (mode === "register" && password.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
 
     setLoading(true);
     try {
-      const res = await fetch(mode === "login" ? "/api/login" : "/api/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setLoading(false);
-        setError(data.error || "Une erreur est survenue. Réessaie.");
-        return;
-      }
-      saveSession({ ...data.user, plan: data.plan, provider: "password" });
-    } catch {
+      if (mode === "login") await window.API.login(email, password);
+      else await window.API.register(email, password);
+      toast(mode === "login" ? "Connexion réussie." : "Compte créé.");
+      setTimeout(redirectAfterAuth, 300);
+    } catch (err) {
+      const msgs = {
+        invalid_credentials: "Email ou mot de passe incorrect.",
+        email_taken: "Un compte existe déjà avec cet email.",
+        weak_password: "Mot de passe trop court (8 caractères minimum).",
+        invalid_email: "Email invalide.",
+        too_many_requests: "Trop de tentatives. Réessaie dans quelques minutes.",
+        database_unavailable: "Le service démarre, réessaie dans quelques secondes.",
+        network_error: "Impossible de joindre le serveur.",
+        timeout: "Le serveur met trop de temps à répondre.",
+      };
+      setError(msgs[err.message] || "Erreur inattendue, réessaie.");
+    } finally {
       setLoading(false);
-      setError("Serveur injoignable. Réessaie.");
-      return;
     }
-    setLoading(false);
-    toast(mode === "login" ? "Connexion réussie." : "Compte créé.");
-    setTimeout(redirectAfterAuth, 350);
   }
 
-  /* ---------- Google (stub) ---------- */
-  function bindGoogle() {
-    $("googleBtn").addEventListener("click", async () => {
-      setError("");
-      const btn = $("googleBtn");
-      btn.disabled = true;
-
-      toast("Connexion Google bientôt disponible.", "error");
-      btn.disabled = false;
-    });
+  /* ---------- Google Identity Services ---------- */
+  async function bindGoogle() {
+    const btn = $("googleBtn");
+    let cfg = {};
+    try { cfg = await window.API.config(); } catch {}
+    if (!cfg.googleClientId) {
+      btn.addEventListener("click", () => setError("Connexion Google non configurée sur ce serveur."));
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = () => {
+      window.google.accounts.id.initialize({
+        client_id: cfg.googleClientId,
+        callback: async (resp) => {
+          setError("");
+          try {
+            await window.API.loginGoogle(resp.credential);
+            toast("Connecté avec Google.");
+            setTimeout(redirectAfterAuth, 300);
+          } catch { setError("Connexion Google refusée."); }
+        },
+      });
+      const holder = document.createElement("div");
+      holder.style.cssText = "display:flex;justify-content:center;margin-bottom:4px";
+      btn.replaceWith(holder);
+      window.google.accounts.id.renderButton(holder, { theme: "filled_black", size: "large", text: "continue_with", shape: "pill", width: 320 });
+    };
+    s.onerror = () => btn.addEventListener("click", () => setError("Impossible de charger Google."));
+    document.head.appendChild(s);
   }
 
   /* ---------- Liens annexes ---------- */
   function bindLinks() {
     $("forgotLink").addEventListener("click", (e) => {
       e.preventDefault();
-      toast("Un lien de réinitialisation a été envoyé à ton email.");
+      toast("Réinitialisation par email bientôt disponible : contacte-nous sur WhatsApp.", "info", 4200);
     });
     $("authSwitchBtn").addEventListener("click", () => {
       setMode(mode === "login" ? "register" : "login");
@@ -163,11 +165,9 @@
   }
 
   /* ---------- Init ---------- */
-  function init() {
-    if (getSession()) {
-      redirectAfterAuth();
-      return;
-    }
+  async function init() {
+    // Déjà connecté ? (vérification réelle côté serveur)
+    try { await window.API.me(); redirectAfterAuth(); return; } catch {}
 
     const params = new URLSearchParams(window.location.search);
     setMode(params.get("mode") === "register" ? "register" : "login");

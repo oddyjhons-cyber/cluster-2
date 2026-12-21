@@ -24,18 +24,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<!-- ============ GARDE : si pas connecté → auth.html ============ -->
-<script>
-  (function () {
-    try {
-      const raw = localStorage.getItem("cluster_session");
-      if (!raw) {
-        const next = encodeURIComponent(location.pathname + location.search);
-        location.replace("./auth.html?next=" + next);
-      }
-    } catch (e) {}
-  })();
-</script>
 <body>
   <div class="aurora" aria-hidden="true">
     <div class="aurora-blob aurora-blob-1"></div>
@@ -92,6 +80,9 @@
         <span class="sidebar-plan-dot"></span>
         <span id="sidebarPlanLabel">Chargement…</span>
       </button>
+      <button class="sidebar-plan" id="logoutBtn" type="button" style="margin-top:6px">
+        <span id="logoutLabel">Se déconnecter</span>
+      </button>
     </div>
   </aside>
 
@@ -145,6 +136,10 @@
       <button class="drawer-item" id="drawerPricingBtn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>
         Tarifs
+      </button>
+      <button class="drawer-item" id="drawerLogoutBtn" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        Se déconnecter
       </button>
     </div>
     <div class="drawer-section">
@@ -459,6 +454,10 @@
         </div>
       </div>
     </section>
+    <footer class="site-footer">
+      <span class="site-footer-brand">Cluster</span>
+      <span class="site-footer-text">© <span id="footerYear"></span> Cluster — Data Intelligence</span>
+    </footer>
   </main>
 
   <nav class="bottom-tabs" aria-label="Navigation principale">
@@ -594,8 +593,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- ============ SCRIPTS ============ -->
+  <script>document.getElementById("footerYear").textContent = new Date().getFullYear();</script>
   <script src="charts.js"></script>
-  <script src="base.js"></script>
   <script src="llm.js"></script>
   <script src="api.js"></script>
   <script src="app.js"></script>

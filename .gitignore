@@ -1,2 +1,9 @@
-node_modules
+node_modules/
 .env
+.env.*
+!.env.example
+data/
+*.log
+*.zip
+__pycache__/
+.DS_Store

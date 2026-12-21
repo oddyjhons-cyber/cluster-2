@@ -122,6 +122,24 @@
     $("headlineQuery").textContent = r.query ? `« ${r.query} » · ${new Date(r.date).toLocaleString("fr-FR")}` : "";
   }
 
+  /* ---------- Bandeau d'origine des données ---------- */
+  function renderOriginNote(r) {
+    let el = $("originNote");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "originNote";
+      el.style.cssText = "margin:10px 0 0;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;background:rgba(255,181,71,.10);border:1px solid rgba(255,181,71,.30);color:#ffd9a0";
+      const host = $("headlineText")?.parentNode;
+      if (host) host.appendChild(el);
+    }
+    const o = r.meta?.origin;
+    if (o === "base") { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = o === "dataset" ? "Analyse calculée à partir de ton fichier. La projection est une extrapolation linéaire, pas une certitude."
+      : o === "ai" ? "Synthèse générée par IA à partir de recherches web. La courbe et la projection sont illustratives, pas des mesures."
+      : "Sujet hors de la base vérifiée : la courbe et la projection sont illustratives, pas des mesures réelles.";
+  }
+
   /* ---------- 2. LES 3 QUESTIONS ---------- */
   function renderQuestions(r) {
     const h = r.whatsHappening || {};
@@ -370,6 +388,7 @@
     $("comparePanel")?.setAttribute("hidden", "");
 
     renderHeadline(r);
+    renderOriginNote(r);
     renderQuestions(r);
     renderMainChart(r);
     renderDetails(r);
@@ -499,10 +518,7 @@
       setSkeleton(false);
       renderReport(report);
       await loadSession();
-      const hist = JSON.parse(localStorage.getItem("cluster_history") || "[]");
-      hist.unshift({ query: q, date: report.date });
-      localStorage.setItem("cluster_history", JSON.stringify(hist.slice(0, 100)));
-      renderHistory();
+      await refreshHistory();
       switchTab("analysis");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -549,8 +565,18 @@
   /* ============================================================
      HISTORIQUE
      ============================================================ */
+  async function refreshHistory() {
+    try { State.history = await window.API.history(); } catch { State.history = State.history || []; }
+    renderHistory();
+  }
+
+  async function logout() {
+    try { await window.API.logout(); } catch {}
+    location.replace("./auth.html");
+  }
+
   function renderHistory() {
-    const items = JSON.parse(localStorage.getItem("cluster_history") || "[]");
+    const items = (State.history || []);
     const sb = $("sidebarHistory");
     if (sb) {
       sb.innerHTML = items.length
@@ -871,7 +897,7 @@
         const names = { analysis: "Analyse", artifacts: "Artefacts", projects: "Projets", predictions: "Prédictions" };
         items.push({ section: "Navigation", label: names[t], hint: "", icon: "→", action: () => { close(); switchTab(t); } });
       });
-      (JSON.parse(localStorage.getItem("cluster_history") || "[]")).slice(0, 8).forEach((h) => {
+      ((State.history || [])).slice(0, 8).forEach((h) => {
         items.push({ section: "Historique", label: h.query, hint: new Date(h.date).toLocaleDateString("fr-FR"), icon: "◷", action: () => { close(); switchTab("analysis"); $("queryInput").value = h.query; runAnalysis(); } });
       });
       if (q) items = items.filter((it) => it.label.toLowerCase().includes(q) || it.section.toLowerCase().includes(q));
@@ -916,8 +942,8 @@
      UPLOAD PIPELINE
      ============================================================ */
   const UploadPipeline = (() => {
-    const ALLOWED = ["csv", "xlsx", "xls", "json", "tsv"];
-    const MAX_SIZE = 50 * 1024 * 1024;
+    const ALLOWED = ["csv", "json", "tsv"];
+    const MAX_SIZE = 8 * 1024 * 1024;
 
     function close() {
       $("uploadOptions").hidden = true;
@@ -927,14 +953,15 @@
 
     function setFile(file) {
       if (!file) return;
-      if (State.session?.plan !== "business" && State.session?.plan !== "pro") {
+      if (State.session?.plan !== "business") {
         toast("Import réservé au plan Business", "error");
         openPricing();
         return;
       }
       const ext = file.name.split(".").pop().toLowerCase();
+      if (ext === "xlsx" || ext === "xls") { toast("Excel pas encore lu : exporte ta feuille en CSV.", "error", 4200); return; }
       if (!ALLOWED.includes(ext)) { toast(`Format non supporté (.${ext})`, "error"); return; }
-      if (file.size > MAX_SIZE) { toast(`Fichier trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo > 50 Mo)`, "error"); return; }
+      if (file.size > MAX_SIZE) { toast(`Fichier trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo > 8 Mo)`, "error"); return; }
       State.currentFile = file;
       State.uploadMode = "full";
 
@@ -971,7 +998,7 @@
         switchTab("analysis");
         window.scrollTo({ top: 0, behavior: "smooth" });
       } catch (e) {
-        handleUpgradeError(e, "Erreur lors de l'analyse du fichier");
+        if (e?.userMessage) toast(e.userMessage, "error", 5000); else handleUpgradeError(e, "Erreur lors de l'analyse du fichier");
       } finally {
         btn.disabled = false;
         btn.innerHTML = old;
@@ -1035,6 +1062,8 @@
     $("drawerSearchBtn").addEventListener("click", () => { MobileDrawer.close(); CommandPalette.open(); });
     $("drawerHistoryBtn").addEventListener("click", () => { MobileDrawer.close(); toggleHistory(); });
     $("drawerPricingBtn").addEventListener("click", () => { MobileDrawer.close(); openPricing(); });
+    $("logoutBtn").addEventListener("click", logout);
+    $("drawerLogoutBtn").addEventListener("click", logout);
     $("searchTopBtn").addEventListener("click", () => CommandPalette.open());
     $("pricingTopBtn").addEventListener("click", openPricing);
 
@@ -1180,8 +1209,8 @@
     CommandPalette.bind();
     UploadPipeline.bind();
     bind();
-    renderHistory();
     await loadSession();
+    refreshHistory();
     switchTab("analysis");
   }
 
