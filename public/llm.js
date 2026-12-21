@@ -544,8 +544,10 @@
     if (q.length < 2) throw new Error("query too short");
 
     const found = findInBase(q);
-    if (found) return buildFromBase(q, found);
-    return generateFallback(q, mode);
+    const report = found ? buildFromBase(q, found) : generateFallback(q, mode);
+    // origin : "base" = sujet documenté ; "estimation" = chiffres illustratifs générés
+    report.meta = Object.assign({}, report.meta, { origin: found ? "base" : "estimation" });
+    return report;
   }
 
   /* ============================================================

@@ -1249,3 +1249,7 @@ a.agency-card:hover .agency-arrow {
 #agencyCard:hover .agency-arrow {
   transform: translateX(3px) !important;
 }
+/* Pied de page */
+.site-footer { margin-top: 40px; padding: 20px 0 8px; border-top: 1px solid rgba(255,255,255,.08); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; font-size: 13px; color: #8b93a7; }
+.site-footer-brand { font-weight: 600; color: #c9cedb; }
+@media (max-width: 520px) { .site-footer { flex-direction: column; align-items: flex-start; } }
