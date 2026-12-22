@@ -7,7 +7,7 @@
    Stratégie : cache-first pour le shell, network-first pour le reste
    ============================================================ */
 
-const CACHE_VERSION = "cluster-v1.0.0";
+const CACHE_VERSION = "cluster-v1.1.0";
 const CACHE_SHELL = `${CACHE_VERSION}-shell`;
 
 /* Fichiers du shell à mettre en cache */
@@ -15,8 +15,6 @@ const SHELL_FILES = [
   "./",
   "./index.html",
   "./style.css",
-  "./base.js",
-  "./llm.js",
   "./api.js",
   "./app.js",
   "./charts.js",
@@ -62,6 +60,12 @@ self.addEventListener("fetch", (event) => {
   // On ignore les requêtes cross-origin (fonts, unsplash, etc.)
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Les réponses de l'API contiennent des données privées et ne doivent pas être mises en cache.
+  if (url.pathname.startsWith("/api/")) {
+    event.respondWith(fetch(req));
+    return;
+  }
 
   // Navigation (HTML) : network-first, fallback cache
   if (req.mode === "navigate") {

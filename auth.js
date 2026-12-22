@@ -1,85 +1,73 @@
-/* ============================================================
-   Cluster — Auth (mock) v2
-   ------------------------------------------------------------
-   - Titre dynamique (Bon retour. / Bienvenue.)
-   - Toggle login / register
-   - Connexion Google simulée
-   - Redirection automatique après succès
-   - Redirection immédiate si déjà connecté
-   ============================================================ */
+/* Cluster — authentification via sessions serveur sécurisées. */
 (function () {
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const SESSION_KEY = "cluster_session";
+  let mode = "login";
+  let googleClientId = null;
+  let googleReady = false;
 
-  function toast(msg, kind = "info", ms = 2600) {
-    const t = $("toast");
-    t.textContent = msg;
-    t.classList.toggle("error", kind === "error");
-    t.classList.add("show");
-    clearTimeout(t._tid);
-    t._tid = setTimeout(() => t.classList.remove("show"), ms);
+  function toast(message, kind = "info", ms = 2600) {
+    const element = $("toast");
+    element.textContent = message;
+    element.classList.toggle("error", kind === "error");
+    element.classList.add("show");
+    clearTimeout(element._tid);
+    element._tid = setTimeout(() => element.classList.remove("show"), ms);
   }
 
-  function setError(msg) {
-    const el = $("authError");
-    if (!msg) { el.hidden = true; el.textContent = ""; return; }
-    el.hidden = false;
-    el.textContent = msg;
+  function setError(message) {
+    const element = $("authError");
+    element.hidden = !message;
+    element.textContent = message || "";
   }
 
-  function setLoading(on) {
-    const btn = $("authSubmit");
-    btn.disabled = on;
-    $("authSubmitLabel").textContent = on
+  function errorMessage(error) {
+    const messages = {
+      invalid_credentials: "Email ou mot de passe incorrect.",
+      email_taken: "Un compte existe déjà avec cette adresse.",
+      invalid_email: "Email invalide.",
+      weak_password: "Le mot de passe doit contenir au moins 6 caractères.",
+      too_many_requests: "Trop de tentatives. Réessaie un peu plus tard.",
+      google_not_configured: "La connexion Google n'est pas configurée.",
+      invalid_google_token: "La vérification Google a échoué.",
+      database_unavailable: "Le service est temporairement indisponible.",
+    };
+    return messages[error.apiCode] || "Connexion impossible. Vérifie ta connexion et réessaie.";
+  }
+
+  function saveSession(user) {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ user, createdAt: new Date().toISOString() })); }
+    catch (error) { console.warn("Session utilisateur non mise en cache localement.", error); }
+  }
+
+  function clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (error) { console.warn("Cache de session impossible à effacer.", error); }
+  }
+
+  function redirectAfterAuth() {
+    const next = new URLSearchParams(window.location.search).get("next");
+    const safeNext = next && !next.startsWith("//") && (next.startsWith("/") || next.startsWith("./"));
+    window.location.replace(safeNext ? next : "./index.html");
+  }
+
+  function setLoading(loading) {
+    $("authSubmit").disabled = loading;
+    $("authSubmitLabel").textContent = loading
       ? (mode === "login" ? "Connexion…" : "Création…")
       : (mode === "login" ? "Se connecter" : "Créer mon compte");
   }
 
-  /* ---------- Session mock ---------- */
-  const SESSION_KEY = "cluster_session";
-
-  function saveSession(user) {
-    try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({
-        user,
-        createdAt: new Date().toISOString(),
-      }));
-    } catch {}
-  }
-
-  function getSession() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  }
-
-  function redirectAfterAuth() {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get("next");
-    if (next && (next.startsWith("/") || next.startsWith("./"))) {
-      window.location.href = next;
-    } else {
-      window.location.href = "./index.html";
-    }
-  }
-
-  /* ---------- Mode login / register ---------- */
-  let mode = "login";
-
   function setMode(next) {
     mode = next;
     const isLogin = mode === "login";
-
     $("authTitle").innerHTML = isLogin
       ? `Bon retour<span class="auth-dot">.</span>`
       : `Bienvenue<span class="auth-dot">.</span>`;
-
     $("authSub").textContent = isLogin
       ? "Connecte-toi pour retrouver tes analyses."
       : "Crée ton compte pour commencer à analyser.";
-
     $("authSubmitLabel").textContent = isLogin ? "Se connecter" : "Créer mon compte";
     $("authSwitchText").textContent = isLogin ? "Pas encore de compte ?" : "Déjà un compte ?";
     $("authSwitchBtn").textContent = isLogin ? "Créer un compte" : "Se connecter";
@@ -88,99 +76,113 @@
     setError("");
   }
 
-  /* ---------- Toggle password ---------- */
-  function bindPasswordToggle() {
-    const input = $("authPassword");
-    const btn = $("togglePassword");
-    btn.addEventListener("click", () => {
-      const show = input.type === "password";
-      input.type = show ? "text" : "password";
-      btn.setAttribute("aria-label", show ? "Masquer le mot de passe" : "Afficher le mot de passe");
-    });
-  }
-
-  /* ---------- Submit ---------- */
-  function isValidEmail(v) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    setError("");
-
-    const email = $("authEmail").value.trim();
-    const password = $("authPassword").value;
-
-    if (!isValidEmail(email)) { setError("Email invalide."); return; }
-    if (password.length < 6) { setError("Le mot de passe doit contenir au moins 6 caractères."); return; }
-
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 650));
-
-    const user = {
-      id: "u_" + btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10),
-      name: email.split("@")[0],
-      email,
-      provider: "password",
-      plan: "free",
-    };
-
-    saveSession(user);
-    setLoading(false);
-    toast(mode === "login" ? "Connexion réussie." : "Compte créé.");
+  async function finishAuth(result) {
+    saveSession(result.user);
+    toast(mode === "login" || result.user.provider === "google" ? "Connexion réussie." : "Compte créé.");
     setTimeout(redirectAfterAuth, 350);
   }
 
-  /* ---------- Google (stub) ---------- */
-  function bindGoogle() {
-    $("googleBtn").addEventListener("click", async () => {
-      setError("");
-      const btn = $("googleBtn");
-      btn.disabled = true;
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Email invalide."); return; }
+    if (password.length < 6) { setError("Le mot de passe doit contenir au moins 6 caractères."); return; }
 
-      await new Promise((r) => setTimeout(r, 800));
-
-      const user = {
-        id: "u_google_" + Date.now().toString(36),
-        name: "Keny",
-        email: "keny@gmail.com",
-        provider: "google",
-        plan: "free",
-      };
-
-      saveSession(user);
-      btn.disabled = false;
-      toast("Connecté avec Google.");
-      setTimeout(redirectAfterAuth, 300);
-    });
-  }
-
-  /* ---------- Liens annexes ---------- */
-  function bindLinks() {
-    $("forgotLink").addEventListener("click", (e) => {
-      e.preventDefault();
-      toast("Un lien de réinitialisation a été envoyé à ton email.");
-    });
-    $("authSwitchBtn").addEventListener("click", () => {
-      setMode(mode === "login" ? "register" : "login");
-    });
-  }
-
-  /* ---------- Init ---------- */
-  function init() {
-    if (getSession()) {
-      redirectAfterAuth();
-      return;
+    setLoading(true);
+    try {
+      const result = mode === "login"
+        ? await window.API.login(email, password)
+        : await window.API.register(email, password);
+      await finishAuth(result);
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setLoading(false);
     }
+  }
 
+  function loadGoogleScript() {
+    return new Promise((resolve, reject) => {
+      if (window.google?.accounts?.id) return resolve();
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Google Identity Services failed to load."));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function configureGoogle() {
+    try {
+      googleClientId = (await window.API.config()).googleClientId;
+      if (!googleClientId) return;
+      await loadGoogleScript();
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async ({ credential }) => {
+          const button = $("googleBtn");
+          button.disabled = true;
+          try {
+            await finishAuth(await window.API.google(credential));
+          } catch (error) {
+            setError(errorMessage(error));
+          } finally {
+            button.disabled = false;
+          }
+        },
+      });
+      googleReady = true;
+    } catch (error) {
+      console.error("Google sign-in setup failed.", error);
+    }
+  }
+
+  function bind() {
+    $("authForm").addEventListener("submit", submit);
+    $("authSwitchBtn").addEventListener("click", () => setMode(mode === "login" ? "register" : "login"));
+    $("togglePassword").addEventListener("click", () => {
+      const input = $("authPassword");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      $("togglePassword").setAttribute("aria-label", show ? "Masquer le mot de passe" : "Afficher le mot de passe");
+    });
+    $("googleBtn").addEventListener("click", () => {
+      if (!googleClientId) {
+        setError("La connexion Google n'est pas configurée.");
+        return;
+      }
+      if (!googleReady) {
+        setError("Le service Google n'est pas disponible. Réessaie dans un instant.");
+        return;
+      }
+      window.google.accounts.id.prompt();
+    });
+    $("forgotLink").addEventListener("click", (event) => {
+      event.preventDefault();
+      toast("La réinitialisation par email n'est pas encore configurée.", "error", 3500);
+    });
+  }
+
+  async function init() {
     const params = new URLSearchParams(window.location.search);
     setMode(params.get("mode") === "register" ? "register" : "login");
+    bind();
 
-    bindPasswordToggle();
-    bindGoogle();
-    bindLinks();
-    $("authForm").addEventListener("submit", submit);
+    try {
+      const session = await window.API.me();
+      saveSession(session.user);
+      redirectAfterAuth();
+      return;
+    } catch (error) {
+      clearSession();
+      if (error.status !== 401) setError(errorMessage(error));
+    }
 
+    configureGoogle();
     setTimeout(() => $("authEmail").focus(), 150);
   }
 
