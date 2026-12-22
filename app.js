@@ -1,5 +1,5 @@
 /* ============================================================
-   Cluster — Controller final (branché sur API mock)
+   Cluster — Controller final (API serveur)
    ------------------------------------------------------------
    v6 "checkout WhatsApp + quota journalier + base ×100" :
    - 5 analyses/jour en gratuit, Pro = illimité
@@ -39,6 +39,17 @@
       })[c]);
     },
   };
+  const SOURCE_CATEGORIES = {
+    institutionnel: { label: "Institutions & publiques", priority: 1 },
+    marche: { label: "Marchés & finance", priority: 1 },
+    regulateur: { label: "Régulateurs", priority: 1 },
+    etude: { label: "Instituts d'études", priority: 2 },
+    tech: { label: "Tech & cloud", priority: 2 },
+    opendata: { label: "Open data", priority: 2 },
+    sectoriel: { label: "Sectoriel", priority: 2 },
+    presse: { label: "Presse spécialisée", priority: 3 },
+    academique: { label: "Académique", priority: 3 },
+  };
 
   /* ============================================================
      WHATSAPP (agency + checkout)
@@ -67,6 +78,7 @@
     uploadMode: "full",
     sourcesCurrent: [],
   };
+  let HistoryItems = [];
 
   /* ============================================================
      HELPERS
@@ -294,7 +306,7 @@
     const cats = {};
     State.sourcesCurrent.forEach((s) => { (cats[s.cat] = cats[s.cat] || []).push(s); });
     const order = Object.keys(cats).sort((a, b) =>
-      (window.LLM.SourceCatalog.CATS[a]?.priority || 9) - (window.LLM.SourceCatalog.CATS[b]?.priority || 9)
+      (SOURCE_CATEGORIES[a]?.priority || 9) - (SOURCE_CATEGORIES[b]?.priority || 9)
     );
 
     if (!State.sourcesCurrent.length) {
@@ -303,7 +315,7 @@
     }
 
     $("sourcesGroups").innerHTML = order.map((catKey) => {
-      const catMeta = window.LLM.SourceCatalog.CATS[catKey] || { label: catKey };
+      const catMeta = SOURCE_CATEGORIES[catKey] || { label: catKey };
       return `
         <div class="src-group">
           <h4>${esc(catMeta.label)} · ${cats[catKey].length}</h4>
@@ -462,7 +474,22 @@
       State.session = await window.API.me();
       updatePlanUI();
     } catch (e) {
+      if (e.status === 401) {
+        try { localStorage.removeItem("cluster_session"); } catch (storageError) { console.warn(storageError); }
+        const next = encodeURIComponent(location.pathname + location.search);
+        location.replace(`./auth.html?next=${next}`);
+        return;
+      }
+      console.error("Impossible de charger la session.", e);
       toast("Impossible de charger la session", "error");
+      return;
+    }
+    try {
+      HistoryItems = await window.API.history();
+      renderHistory();
+    } catch (error) {
+      console.error("Impossible de charger l'historique.", error);
+      toast("Impossible de charger l'historique", "error");
     }
   }
 
@@ -499,10 +526,6 @@
       setSkeleton(false);
       renderReport(report);
       await loadSession();
-      const hist = JSON.parse(localStorage.getItem("cluster_history") || "[]");
-      hist.unshift({ query: q, date: report.date });
-      localStorage.setItem("cluster_history", JSON.stringify(hist.slice(0, 100)));
-      renderHistory();
       switchTab("analysis");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -550,7 +573,7 @@
      HISTORIQUE
      ============================================================ */
   function renderHistory() {
-    const items = JSON.parse(localStorage.getItem("cluster_history") || "[]");
+    const items = HistoryItems;
     const sb = $("sidebarHistory");
     if (sb) {
       sb.innerHTML = items.length
@@ -604,7 +627,14 @@
   async function renderArtifacts() {
     const grid = $("artifactsGrid");
     let arts = [];
-    try { arts = await window.API.artifactsList(); } catch {}
+    try {
+      arts = await window.API.artifactsList();
+    } catch (error) {
+      console.error("Impossible de charger les artefacts.", error);
+      grid.innerHTML = `<div class="empty-state">Impossible de charger les artefacts.</div>`;
+      toast("Impossible de charger les artefacts", "error");
+      return;
+    }
     if (!arts.length) {
       grid.innerHTML = `<div class="empty-state">Aucun artefact. Lancez une analyse puis cliquez sur « ＋ Artefact ».</div>`;
       return;
@@ -647,7 +677,14 @@
   async function renderProjects() {
     const grid = $("projectsGrid");
     let projects = [];
-    try { projects = await window.API.projectsList(); } catch {}
+    try {
+      projects = await window.API.projectsList();
+    } catch (error) {
+      console.error("Impossible de charger les projets.", error);
+      grid.innerHTML = `<div class="empty-state">Impossible de charger les projets.</div>`;
+      toast("Impossible de charger les projets", "error");
+      return;
+    }
     if (!projects.length) {
       grid.innerHTML = `<div class="empty-state">Aucun projet. Créez-en un ci-dessus pour regrouper vos analyses.</div>`;
       return;
@@ -871,7 +908,7 @@
         const names = { analysis: "Analyse", artifacts: "Artefacts", projects: "Projets", predictions: "Prédictions" };
         items.push({ section: "Navigation", label: names[t], hint: "", icon: "→", action: () => { close(); switchTab(t); } });
       });
-      (JSON.parse(localStorage.getItem("cluster_history") || "[]")).slice(0, 8).forEach((h) => {
+      HistoryItems.slice(0, 8).forEach((h) => {
         items.push({ section: "Historique", label: h.query, hint: new Date(h.date).toLocaleDateString("fr-FR"), icon: "◷", action: () => { close(); switchTab("analysis"); $("queryInput").value = h.query; runAnalysis(); } });
       });
       if (q) items = items.filter((it) => it.label.toLowerCase().includes(q) || it.section.toLowerCase().includes(q));
@@ -917,7 +954,7 @@
      ============================================================ */
   const UploadPipeline = (() => {
     const ALLOWED = ["csv", "xlsx", "xls", "json", "tsv"];
-    const MAX_SIZE = 50 * 1024 * 1024;
+    const MAX_SIZE = 8 * 1024 * 1024;
 
     function close() {
       $("uploadOptions").hidden = true;
@@ -934,7 +971,7 @@
       }
       const ext = file.name.split(".").pop().toLowerCase();
       if (!ALLOWED.includes(ext)) { toast(`Format non supporté (.${ext})`, "error"); return; }
-      if (file.size > MAX_SIZE) { toast(`Fichier trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo > 50 Mo)`, "error"); return; }
+      if (file.size > MAX_SIZE) { toast(`Fichier trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo > 8 Mo)`, "error"); return; }
       State.currentFile = file;
       State.uploadMode = "full";
 
@@ -1065,8 +1102,13 @@
         verdict: r.verdict?.label || "—",
         insight: r.headline || "—",
       };
-      await window.API.artifactsAdd(art);
-      toast("Artefact sauvegardé");
+      try {
+        await window.API.artifactsAdd(art);
+        toast("Artefact sauvegardé");
+      } catch (error) {
+        console.error("Impossible d'enregistrer l'artefact.", error);
+        toast("Impossible d'enregistrer l'artefact", "error");
+      }
     });
     $("compareBtn").addEventListener("click", openCompareModal);
     $("closeResultsBtn").addEventListener("click", () => { resetAnalysis(); });
@@ -1118,10 +1160,15 @@
       e.preventDefault();
       const name = $("projectNameInput").value.trim();
       if (!name) return;
-      await window.API.projectsAdd(name);
-      $("projectNameInput").value = "";
-      renderProjects();
-      toast(`Projet « ${name} » créé`);
+      try {
+        await window.API.projectsAdd(name);
+        $("projectNameInput").value = "";
+        renderProjects();
+        toast(`Projet « ${name} » créé`);
+      } catch (error) {
+        console.error("Impossible de créer le projet.", error);
+        toast("Impossible de créer le projet", "error");
+      }
     });
 
     document.addEventListener("keydown", (e) => {
@@ -1173,7 +1220,7 @@
      INIT
      ============================================================ */
   async function init() {
-    if (!window.LLM || !window.Charts || !window.API) {
+    if (!window.Charts || !window.API) {
       console.error("Cluster: dépendances manquantes");
       return;
     }
